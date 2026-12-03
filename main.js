@@ -12,6 +12,7 @@ const isOwnerOrSudo = require('./lib/isOwner');
 
 // Base Commands
 const pingCommand = require('./commands/ping');
+const sudoCommand = require('./commands/sudo');
 
 // Setup custom temp directory to prevent ENOSPC overflow on hosted panels
 const customTemp = path.join(process.cwd(), 'temp');
@@ -118,6 +119,13 @@ async function handleMessages(sock, messageUpdate) {
                     { text: `📍 *Chat JID:* \`${chatId}\`\n👤 *Your ID:* \`${senderId}\`` },
                     { quoted: message }
                 );
+                break;
+            }
+
+            case 'addsudo':
+            case 'delsudo':
+            case 'sudolist': {
+                await sudoCommand(sock, chatId, message, args, command);
                 break;
             }
 
