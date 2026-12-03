@@ -19,13 +19,15 @@ Milner-WABot/
 ├── index.js                 # Entry point: Baileys socket setup, QR/Pairing auth, reconnects, RAM guard
 ├── main.js                  # Message router: Permission checks, group filtering, command dispatcher
 ├── settings.js              # Central config loader (reads from .env with safe fallbacks)
-├── package.json             # Minimal dependency manifest (12 core packages)
+├── package.json             # Minimal dependency manifest
 ├── .env.example             # Environment variable template (Copy to .env before running)
 ├── .gitignore               # Ignores node_modules, .env, session/, temp/, store files
+├── LICENSE                  # MIT License with base template attributions
 ├── ARCHITECTURE.md          # Master system blueprint (this file)
 ├── README.md                # Setup and usage documentation
 ├── commands/                # Modular command handlers (1 file per command/feature)
-│   └── ping.js              # Base latency & uptime command
+│   ├── ping.js              # Base latency & uptime command (.ping)
+│   └── sudo.js              # Sudo user management commands (.addsudo, .delsudo, .sudolist)
 ├── lib/                     # Core reusable utilities & permission helpers
 │   ├── lightweight_store.js # RAM-optimized JSON message/contact store (max 20 msgs/chat)
 │   ├── myfunc.js            # Message serializer (smsg) & general utilities
@@ -48,7 +50,7 @@ Milner-WABot/
 2. **Three-Tier Identity Model:**
    * `BOT_NUMBER`: The WhatsApp account running the bot (used only for Pairing Code login if `session/` is empty). Automatically gets `fromMe` privileges even if `.env` is unconfigured.
    * `OWNER_NUMBER`: Primary owner's personal number (full administrative access).
-   * `SUDO_NUMBERS`: Comma-separated list of secondary admins/testers (merged dynamically with `data/userGroupData.json`).
+   * `SUDO_NUMBERS`: Comma-separated list of secondary admins/testers (merged dynamically with `data/userGroupData.json` via `lib/sudoHelper.js`).
 3. **Dual Authentication Mode (`index.js`):**
    * If `BOT_NUMBER` is empty (default) and `session/` is unregistered, `qrcode-terminal` renders a scannable QR code directly in the terminal.
    * If `BOT_NUMBER` is set in `.env` (or `--pairing-code` CLI flag is passed), the bot requests an 8-character WhatsApp Pairing Code instead.
@@ -80,7 +82,7 @@ When extending this template for a specific bot project, follow these rules stri
 * **Command Modularity:** Create new commands as standalone async functions inside `commands/<commandName>.js` with signature `async function commandName(sock, chatId, message, args)` and register them in `main.js`.
 * **Helper Modularity:** Place complex business logic, API wrappers, or database logic inside `lib/<helperName>.js`.
 * **No Global Pollution:** Do not attach variables to `global.*`. Import `./settings` wherever configuration is needed.
-* **LID Compatibility:** Always use `lib/isOwner.js` and `lib/isAdmin.js` for permission checks, as WhatsApp groups frequently send `@lid` identifiers instead of `@s.whatsapp.net`.
+* **LID Compatibility:** Always use `lib/isOwner.js`, `lib/isAdmin.js`, and `lib/sudoHelper.js` for permission checks, as WhatsApp groups frequently send `@lid` identifiers instead of `@s.whatsapp.net`.
 
 ---
 
@@ -88,3 +90,4 @@ When extending this template for a specific bot project, follow these rules stri
 *(Whenever a new feature is built on top of this template, append a Technical Sync Block below)*
 
 * **Base Template v1.0.0:** Initialized clean core architecture (`index.js` with Dual QR/Pairing Auth, `main.js`, `settings.js`, `lib/*`, `commands/ping.js`).
+* **Sudo Management v1.0.1:** Added `commands/sudo.js` (`.addsudo`, `.delsudo`, `.sudolist`) and updated `lib/sudoHelper.js` for normalized `@lid` / JID matching.
