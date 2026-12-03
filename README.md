@@ -68,5 +68,10 @@ This repository includes an **`ARCHITECTURE.md`** blueprint. If you are extendin
 
 ---
 
+## 🙏 Credits & Disclaimer
+* **Core Engine:** Powered by [@whiskeysockets/baileys](https://github.com/WhiskeySockets/Baileys).
+* **Base Structure:** Refactored and modernized from open-source Baileys starter templates (Knightbot-MD by Professor).
+* **Disclaimer:** This project is an independent, unofficial WhatsApp Web client template created for educational and automation purposes. Use it responsibly and at your own risk.
+
 ## 📄 License
 MIT License — Copyright (c) 2026 **Shabeen (@Shabeenmk)**
