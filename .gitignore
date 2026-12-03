@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.local
+session/
+store.json
+baileys_store*.json
+tmp/
+temp/
+.cache/
+*.log
+.zed/
+.vscode/
+.DS_Store
