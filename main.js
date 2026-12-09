@@ -9,6 +9,7 @@ const path = require('path');
 const settings = require('./settings');
 const { isBanned } = require('./lib/isBanned');
 const isOwnerOrSudo = require('./lib/isOwner');
+const { resolveIdentity, syncGroupIdentities } = require('./lib/sudoHelper');
 
 // Base Commands
 const pingCommand = require('./commands/ping');
@@ -67,8 +68,19 @@ async function handleMessages(sock, messageUpdate) {
         if (!message?.message) return;
 
         const chatId = message.key.remoteJid;
-        const senderId = message.key.participant || message.key.remoteJid;
         const isGroup = chatId.endsWith('@g.us');
+        const isFromMe = Boolean(message.key?.fromMe);
+
+        // Extract primary sender ID and Baileys v7 alternate ID (PN / LID counterpart)
+        const senderId = isFromMe
+            ? (sock.user?.id || message.key.participant || chatId)
+            : (message.key.participant || chatId);
+
+        const senderAltId =
+            message.key?.participantPn ||
+            message.key?.participantAlt ||
+            message.key?.remoteJidAlt ||
+            null;
 
         // Extract raw text from various message types
         const rawText = (
@@ -81,13 +93,20 @@ async function handleMessages(sock, messageUpdate) {
         ).trim();
 
         const prefix = settings.prefix;
+
+        // Allow fromMe messages ONLY when starting with prefix to prevent infinite self-reply loops
         if (!rawText.startsWith(prefix)) return;
 
-        // Check if sender is banned
-        if (isBanned(senderId)) return;
+        // Proactively resolve & cache @lid <-> phone mapping on incoming commands
+        const resolvedPhone = await resolveIdentity(senderId, sock, chatId, senderAltId);
 
-        // Check Owner / Sudo privilege
-        const isPrivileged = message.key.fromMe || (await isOwnerOrSudo(senderId, sock, chatId));
+        // Check if sender is banned (skip ban check for self/fromMe)
+        if (!isFromMe && (isBanned(senderId) || (resolvedPhone && isBanned(resolvedPhone)))) {
+            return;
+        }
+
+        // Check Owner / Sudo privilege (fromMe automatically receives privileged access)
+        const isPrivileged = isFromMe || (await isOwnerOrSudo(senderId, sock, chatId, senderAltId));
 
         // Check Public / Private mode
         const isPublic = getPublicMode();
@@ -102,7 +121,11 @@ async function handleMessages(sock, messageUpdate) {
         const args = rawText.slice(prefix.length).trim().split(/\s+/);
         const command = args.shift().toLowerCase();
 
-        console.log(`📝 Command [${prefix}${command}] in ${isGroup ? 'Group' : 'Private'} by ${senderId}`);
+        console.log(
+            `📝 Command [${prefix}${command}] in ${isGroup ? 'Group' : 'Private'} by ${senderId}${
+                resolvedPhone ? ` (${resolvedPhone})` : ''
+            }`
+        );
 
         // ==========================================
         // COMMAND DISPATCHER
@@ -114,9 +137,10 @@ async function handleMessages(sock, messageUpdate) {
             }
 
             case 'jid': {
+                const resolvedLine = resolvedPhone ? `\n📱 *Resolved PN:* \`${resolvedPhone}\`` : '';
                 await sock.sendMessage(
                     chatId,
-                    { text: `📍 *Chat JID:* \`${chatId}\`\n👤 *Your ID:* \`${senderId}\`` },
+                    { text: `📍 *Chat JID:* \`${chatId}\`\n👤 *Sender ID:* \`${senderId}\`${resolvedLine}` },
                     { quoted: message }
                 );
                 break;
@@ -140,8 +164,9 @@ async function handleMessages(sock, messageUpdate) {
 async function handleGroupParticipantUpdate(sock, update) {
     try {
         const { id } = update;
-        if (!id.endsWith('@g.us')) return;
-        // Placeholder for future welcome/goodbye hooks
+        if (!id || !id.endsWith('@g.us')) return;
+        // Keep @lid <-> phone mappings fresh when participants join/update
+        await syncGroupIdentities(sock, id);
     } catch (error) {
         console.error('Error in handleGroupParticipantUpdate:', error);
     }

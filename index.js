@@ -29,6 +29,7 @@ const settings = require('./settings');
 const store = require('./lib/lightweight_store');
 const { smsg } = require('./lib/myfunc');
 const { handleMessages, handleGroupParticipantUpdate, handleStatus } = require('./main');
+const { linkLidToPhone, syncGroupIdentities } = require('./lib/sudoHelper');
 
 // Auto-initialize required data directory and JSON files
 function initializeDataFiles() {
@@ -40,7 +41,7 @@ function initializeDataFiles() {
     const defaultFiles = {
         'banned.json': [],
         'botState.json': { isPublic: settings.commandMode === 'public' },
-        'userGroupData.json': { sudo: [] }
+        'userGroupData.json': { sudo: [], lidMap: {} }
     };
 
     for (const [fileName, defaultContent] of Object.entries(defaultFiles)) {
@@ -227,6 +228,16 @@ async function startMilnerBot() {
                 console.log(chalk.cyan(`🤖 Bot Name  : ${settings.botName}`));
                 console.log(chalk.blue(`👨‍💻 Developer : ${settings.developer} (@${settings.github})`));
                 console.log(chalk.magenta(`📌 Version   : v${settings.version}\n`));
+
+                // Cache bot's own LID <-> Phone mapping and pre-sync allowed groups
+                if (sock.user?.lid && sock.user?.id) {
+                    linkLidToPhone(sock.user.lid, sock.user.id, true);
+                }
+                if (Array.isArray(settings.allowedGroups)) {
+                    for (const groupId of settings.allowedGroups) {
+                        await syncGroupIdentities(sock, groupId);
+                    }
+                }
             }
             if (connection === 'close') {
                 const statusCode = new Boom(lastDisconnect?.error)?.output?.statusCode;
